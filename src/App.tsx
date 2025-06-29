@@ -17,6 +17,7 @@ import FundraisersPage from "./pages/FundraisersPage";
 import NotFound from "./pages/NotFound";
 import AddVLEPage from "./pages/VLERegister";
 import AllocateMachinePage from "./pages/MachinePage";
+import VillagePerformancePage from "./pages/AiPage";
 
 const queryClient = new QueryClient();
 
@@ -52,6 +53,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
               <Route path="/vle-register" element={<AddVLEPage/>}/>
               <Route path="/machine-allocate" element={<AllocateMachinePage/>}/>
+              <Route path='/village-selection' element={<VillagePerformancePage/>}/>
             </Routes>
           </Layout>
         </BrowserRouter>

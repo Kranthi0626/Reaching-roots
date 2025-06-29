@@ -20,7 +20,7 @@ export const Navbar: React.FC = () => {
           <div className="flex items-center">
             <NavLink to="/" className="flex items-center space-x-2">
               <Leaf className="h-8 w-8 text-green-600" />
-              <span className="text-xl font-bold text-gray-800">Reaching Roots</span>
+              <span className="text-xl font-bold text-gray-800">CFG</span>
             </NavLink>
           </div>
 
@@ -33,9 +33,7 @@ export const Navbar: React.FC = () => {
                 <NavLink to="/contact" className={navLinkClass}>
                   Contact Us
                 </NavLink>
-                <NavLink to="/fundraisers" className={navLinkClass}>
-                  Fundraisers
-                </NavLink>
+               
                 <NavLink to="/login" className={navLinkClass}>
                   Volunteer Sign In
                 </NavLink>

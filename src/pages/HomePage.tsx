@@ -4,8 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { NavLink } from 'react-router-dom';
 import { Users, Zap, TrendingUp, Heart, Globe, Sprout } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+
 
 const HomePage: React.FC = () => {
+  
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
@@ -22,9 +26,13 @@ const HomePage: React.FC = () => {
               <Button size="lg" className="bg-white text-green-600 hover:bg-gray-100">
                 Become a Volunteer
               </Button>
+
             </NavLink>
+    
+
+
             <NavLink to="/contact">
-              <Button size="lg" variant="outline" className="border-white text-white hover:bg-white hover:text-green-600">
+              <Button size="lg" variant="outline" className="bg-white text-green-600 hover:bg-white hover:text-green-600">
                 Learn More
               </Button>
             </NavLink>
