@@ -1,7 +1,5 @@
-
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,11 +8,12 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, UserPlus } from 'lucide-react';
 
 const SignUpPage: React.FC = () => {
-  const [username, setUsername] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [adminCode, setAdminCode] = useState('');
+  const [areaAssigned, setAreaAssigned] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signup } = useAuth();
+
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -23,25 +22,36 @@ const SignUpPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const success = await signup(username, password, adminCode);
-      if (success) {
+      const res = await fetch('http://localhost:3000/volunteer/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          area_assigned: areaAssigned || null
+        }),
+      });
+
+      if (res.status === 201) {
         toast({
-          title: "Registration Successful",
-          description: "Your volunteer account has been created. Please sign in.",
+          title: 'Registration Successful',
+          description: 'Your volunteer account has been created. Please sign in.',
         });
         navigate('/login');
       } else {
+        const data = await res.json();
         toast({
-          title: "Registration Failed",
-          description: "Please check all fields and try again.",
-          variant: "destructive",
+          title: 'Registration Failed',
+          description: data.error || 'Please check all fields and try again.',
+          variant: 'destructive',
         });
       }
     } catch (error) {
       toast({
-        title: "Error",
-        description: "An unexpected error occurred. Please try again.",
-        variant: "destructive",
+        title: 'Error',
+        description: 'An unexpected error occurred. Please try again.',
+        variant: 'destructive',
       });
     } finally {
       setLoading(false);
@@ -59,17 +69,29 @@ const SignUpPage: React.FC = () => {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
+              <Label htmlFor="name">Name</Label>
               <Input
-                id="username"
+                id="name"
                 type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Choose a username"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your full name"
                 required
               />
             </div>
-            
+
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+                required
+              />
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
@@ -83,17 +105,16 @@ const SignUpPage: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="adminCode">Admin-Provided Code</Label>
+              <Label htmlFor="areaAssigned">Area Assigned (optional)</Label>
               <Input
-                id="adminCode"
+                id="areaAssigned"
                 type="text"
-                value={adminCode}
-                onChange={(e) => setAdminCode(e.target.value)}
-                placeholder="Enter the admin code"
-                required
+                value={areaAssigned}
+                onChange={(e) => setAreaAssigned(e.target.value)}
+                placeholder="Enter assigned area"
               />
               <p className="text-xs text-gray-500">
-                Contact your coordinator for the admin code
+                Leave blank if not assigned yet
               </p>
             </div>
 

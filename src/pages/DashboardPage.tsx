@@ -1,36 +1,42 @@
-
 import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { BarChart3, Search, User, Clock, DollarSign, Activity } from 'lucide-react';
+import { BarChart3, Search, User, Activity, DollarSign } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 const DashboardPage: React.FC = () => {
   const { vleId: urlVleId } = useParams();
   const [inputVleId, setInputVleId] = useState(urlVleId || '');
   const [searchedVleId, setSearchedVleId] = useState(urlVleId || '');
   const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSearch = () => {
+  const handleSearch = async () => {
     if (!inputVleId.trim()) return;
-    
-    // Simulate data fetch
-    const mockAnalytics = {
-      vleId: inputVleId,
-      totalActivities: 25,
-      totalMachineHours: 110,
-      totalEarnings: 27500,
-      recentReports: [
-        { date: '2024-01-15', machineType: 'Thresher', hours: 6, earnings: 1500 },
-        { date: '2024-01-12', machineType: 'Harvester', hours: 4, earnings: 2000 },
-        { date: '2024-01-10', machineType: 'Tractor', hours: 8, earnings: 2400 },
-      ]
-    };
-    
-    setAnalyticsData(mockAnalytics);
-    setSearchedVleId(inputVleId);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`http://localhost:3000/analytics/vle/${inputVleId}/analytics`);
+      if (res.status === 404) {
+        setAnalyticsData(null);
+        setError('No user found with that VLE ID');
+        setSearchedVleId(inputVleId);
+        return;
+      }
+      if (!res.ok) throw new Error('Failed to fetch analytics');
+      const data = await res.json();
+      setAnalyticsData(data);
+      setSearchedVleId(inputVleId);
+    } catch (err: any) {
+      setAnalyticsData(null);
+      setError(err.message || 'Failed to fetch analytics');
+    } finally {
+      setLoading(false);
+    }
   };
 
   React.useEffect(() => {
@@ -38,6 +44,12 @@ const DashboardPage: React.FC = () => {
       handleSearch();
     }
   }, [urlVleId]);
+
+  // Prepare chart data
+  const chartData = analyticsData?.recentReports?.map((r: any) => ({
+    date: new Date(r.date).toLocaleDateString(),
+    earnings: Number(r.earnings)
+  })) || [];
 
   return (
     <div className="min-h-screen py-12 px-4">
@@ -72,9 +84,9 @@ const DashboardPage: React.FC = () => {
                 />
               </div>
               <div className="flex items-end">
-                <Button onClick={handleSearch} className="bg-blue-600 hover:bg-blue-700">
+                <Button onClick={handleSearch} className="bg-blue-600 hover:bg-blue-700" disabled={loading}>
                   <Search className="h-4 w-4 mr-2" />
-                  Search
+                  {loading ? 'Searching...' : 'Search'}
                 </Button>
               </div>
             </div>
@@ -102,6 +114,18 @@ const DashboardPage: React.FC = () => {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
+                      <p className="text-sm font-medium text-gray-600">VLE Name</p>
+                      <p className="text-2xl font-bold text-gray-900">{analyticsData.vleName}</p>
+                    </div>
+                    <User className="h-8 w-8 text-green-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
                       <p className="text-sm font-medium text-gray-600">Total Activities</p>
                       <p className="text-2xl font-bold text-gray-900">{analyticsData.totalActivities}</p>
                     </div>
@@ -114,26 +138,34 @@ const DashboardPage: React.FC = () => {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Total Machine Hours</p>
-                      <p className="text-2xl font-bold text-gray-900">{analyticsData.totalMachineHours}</p>
-                    </div>
-                    <Clock className="h-8 w-8 text-orange-600" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
                       <p className="text-sm font-medium text-gray-600">Total Earnings</p>
-                      <p className="text-2xl font-bold text-gray-900">₹{analyticsData.totalEarnings.toLocaleString()}</p>
+                      <p className="text-2xl font-bold text-gray-900">₹{Number(analyticsData.totalEarnings).toLocaleString()} Rupees</p>
                     </div>
-                    <DollarSign className="h-8 w-8 text-purple-600" />
+                   
                   </div>
                 </CardContent>
               </Card>
             </div>
+
+            {/* Analytics Chart */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Earnings Trend (Recent Orders)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 16, right: 24, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="date" />
+                      <YAxis />
+                      <Tooltip formatter={(value: any) => `₹${value}`} />
+                      <Bar dataKey="earnings" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Recent Reports */}
             <Card>
@@ -146,38 +178,26 @@ const DashboardPage: React.FC = () => {
                     <thead>
                       <tr className="bg-gray-50">
                         <th className="border border-gray-300 px-4 py-2 text-left">Date</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Machine Type</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Hours</th>
+                        <th className="border border-gray-300 px-4 py-2 text-left">Place</th>
+                        <th className="border border-gray-300 px-4 py-2 text-left">Farmer Name</th>
+                        <th className="border border-gray-300 px-4 py-2 text-left">Cell No</th>
+                        <th className="border border-gray-300 px-4 py-2 text-left">Type of Service</th>
                         <th className="border border-gray-300 px-4 py-2 text-left">Earnings (₹)</th>
                       </tr>
                     </thead>
                     <tbody>
                       {analyticsData.recentReports.map((report: any, index: number) => (
                         <tr key={index} className="hover:bg-gray-50">
-                          <td className="border border-gray-300 px-4 py-2">{report.date}</td>
-                          <td className="border border-gray-300 px-4 py-2">{report.machineType}</td>
-                          <td className="border border-gray-300 px-4 py-2">{report.hours}</td>
-                          <td className="border border-gray-300 px-4 py-2">₹{report.earnings}</td>
+                          <td className="border border-gray-300 px-4 py-2">{new Date(report.date).toLocaleDateString()}</td>
+                          <td className="border border-gray-300 px-4 py-2">{report.place}</td>
+                          <td className="border border-gray-300 px-4 py-2">{report.farmerName}</td>
+                          <td className="border border-gray-300 px-4 py-2">{report.cellNo}</td>
+                          <td className="border border-gray-300 px-4 py-2">{report.typeOfService}</td>
+                          <td className="border border-gray-300 px-4 py-2">₹{Number(report.earnings).toLocaleString()}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Charts Placeholder */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Performance Charts</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-64 bg-gray-50 rounded-lg flex items-center justify-center border-2 border-dashed border-gray-300">
-                  <div className="text-center text-gray-500">
-                    <BarChart3 className="h-12 w-12 mx-auto mb-2" />
-                    <p>Chart.js or Recharts component will go here</p>
-                    <p className="text-sm">Interactive charts for earnings, hours, and activity trends</p>
-                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -192,6 +212,10 @@ const DashboardPage: React.FC = () => {
               <p className="text-gray-600">Enter a VLE ID above to view their analytics and performance data.</p>
             </CardContent>
           </Card>
+        )}
+
+        {error && (
+          <div className="text-red-600 mt-2 text-sm">{error}</div>
         )}
       </div>
     </div>

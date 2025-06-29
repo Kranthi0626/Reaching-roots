@@ -1,15 +1,16 @@
-
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 
 interface User {
-  username: string;
+  id: number;
+  name: string;
+  email: string;
+  area_assigned?: string;
 }
 
 interface AuthContextType {
   isAuthenticated: boolean;
   user: User | null;
-  login: (username: string, password: string) => Promise<boolean>;
-  signup: (username: string, password: string, adminCode: string) => Promise<boolean>;
+  login: (user: User) => void;
   logout: () => void;
 }
 
@@ -28,47 +29,32 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    const storedUser = localStorage.getItem('volunteer');
+    return !!storedUser;
+  });
 
-  const login = async (username: string, password: string): Promise<boolean> => {
-    // Simulate API call
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        if (username.trim() && password.trim()) {
-          setIsAuthenticated(true);
-          setUser({ username });
-          resolve(true);
-        } else {
-          resolve(false);
-        }
-      }, 1000);
-    });
-  };
+  const [user, setUser] = useState<User | null>(() => {
+    const storedUser = localStorage.getItem('volunteer');
+    return storedUser ? JSON.parse(storedUser) : null;
+  });
 
-  const signup = async (username: string, password: string, adminCode: string): Promise<boolean> => {
-    // Simulate API call
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        if (username.trim() && password.trim() && adminCode.trim()) {
-          resolve(true);
-        } else {
-          resolve(false);
-        }
-      }, 1000);
-    });
+  const login = (user: User) => {
+    setUser(user);
+    setIsAuthenticated(true);
+    localStorage.setItem('volunteer', JSON.stringify(user));
   };
 
   const logout = () => {
-    setIsAuthenticated(false);
     setUser(null);
+    setIsAuthenticated(false);
+    localStorage.removeItem('volunteer');
   };
 
-  const value = {
+  const value: AuthContextType = {
     isAuthenticated,
     user,
     login,
-    signup,
     logout,
   };
 

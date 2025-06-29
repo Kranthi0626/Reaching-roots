@@ -47,12 +47,18 @@ export const Navbar: React.FC = () => {
               </>
             ) : (
               <>
-                <span className="text-sm text-gray-600">Welcome, {user?.username}</span>
+                <span className="text-sm text-gray-600">Welcome</span>
                 <NavLink to="/upload" className={navLinkClass}>
                   Upload
                 </NavLink>
                 <NavLink to="/dashboard" className={navLinkClass}>
                   Dashboard
+                </NavLink>
+                 <NavLink to="/vle-register" className={navLinkClass}>
+                  Register VLE
+                </NavLink>
+                <NavLink to="/machine-allocate" className={navLinkClass}>
+                  Allocate Machine
                 </NavLink>
                 <Button
                   onClick={logout}

@@ -15,6 +15,8 @@ import DashboardPage from "./pages/DashboardPage";
 import ContactPage from "./pages/ContactPage";
 import FundraisersPage from "./pages/FundraisersPage";
 import NotFound from "./pages/NotFound";
+import AddVLEPage from "./pages/VLERegister";
+import AllocateMachinePage from "./pages/MachinePage";
 
 const queryClient = new QueryClient();
 
@@ -48,6 +50,8 @@ const App = () => (
                 </ProtectedRoute>
               } />
               <Route path="*" element={<NotFound />} />
+              <Route path="/vle-register" element={<AddVLEPage/>}/>
+              <Route path="/machine-allocate" element={<AllocateMachinePage/>}/>
             </Routes>
           </Layout>
         </BrowserRouter>

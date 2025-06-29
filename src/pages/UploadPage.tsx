@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,17 +9,16 @@ import { Loader2, Upload, FileText, Edit, Check, X } from 'lucide-react';
 interface DigitizedData {
   'VLE ID': string;
   'Machine Type': string;
-  'Hours Used': string;
   'Earnings (INR)': string;
 }
 
 const UploadPage: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
-  const [vleId, setVleId] = useState('');
   const [loading, setLoading] = useState(false);
   const [digitizedData, setDigitizedData] = useState<DigitizedData | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editData, setEditData] = useState<DigitizedData | null>(null);
+  const [fullReport, setFullReport] = useState<string | null>(null);
   const { toast } = useToast();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -30,34 +28,80 @@ const UploadPage: React.FC = () => {
   };
 
   const handleUploadAndDigitize = async () => {
-    if (!file || !vleId.trim()) {
+    if (!file) {
       toast({
-        title: "Missing Information",
-        description: "Please select a file and enter VLE ID.",
-        variant: "destructive",
+        title: 'Missing File',
+        description: 'Please select a file to upload.',
+        variant: 'destructive',
       });
       return;
     }
 
     setLoading(true);
+    const formData = new FormData();
+    formData.append('image', file);
 
-    // Simulate OCR processing
-    setTimeout(() => {
-      const mockData: DigitizedData = {
-        'VLE ID': vleId,
-        'Machine Type': 'Thresher',
-        'Hours Used': '5',
-        'Earnings (INR)': '1250'
-      };
-      
-      setDigitizedData(mockData);
-      setLoading(false);
-      
-      toast({
-        title: "Digitization Complete",
-        description: "Report has been processed successfully. Please verify the data.",
+    try {
+      const response = await fetch('http://localhost:3000/upload-direct', {
+        method: 'POST',
+        body: formData,
       });
-    }, 2000);
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to process document');
+      }
+
+      const report: string = data.report;
+      setFullReport(report);
+
+      // Extract VLE ID and machine details
+      const vleIdMatch = report.match(/VLE Id[:\s]+(.+)/i);
+      const machineMatch = report.match(/Machine Details[:\s]+(.+)/i);
+      const vleId = vleIdMatch?.[1]?.trim() || 'N/A';
+
+      const tempData: DigitizedData = {
+        'VLE ID': vleId,
+        'Machine Type': machineMatch?.[1]?.trim() || 'N/A',
+        'Earnings (INR)': 'Fetching...',
+      };
+
+      setDigitizedData(tempData);
+
+      // Fetch earnings
+      const earningsResponse = await fetch(`http://localhost:3000/revenue/${vleId}`);
+      const earningsData = await earningsResponse.json();
+
+      if (!earningsResponse.ok) {
+        throw new Error(earningsData.error || 'Failed to fetch earnings');
+      }
+
+      const finalData: DigitizedData = {
+        ...tempData,
+        'Earnings (INR)': earningsData.totalEarnings?.toString() || '0',
+      };
+
+      setDigitizedData(finalData);
+
+      toast({
+        title: 'Digitization Complete',
+        description: 'The document has been processed. Please verify the extracted data.',
+      });
+
+      toast({
+        title: 'Data Stored Successfully',
+        description: `Data for VLE ID ${vleId} has been saved to the database.`,
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Error',
+        description: err.message || 'Something went wrong.',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleEdit = () => {
@@ -69,8 +113,8 @@ const UploadPage: React.FC = () => {
     setDigitizedData({ ...editData! });
     setIsEditing(false);
     toast({
-      title: "Changes Saved",
-      description: "Data has been updated successfully.",
+      title: 'Changes Saved',
+      description: 'Data has been updated successfully.',
     });
   };
 
@@ -81,15 +125,14 @@ const UploadPage: React.FC = () => {
 
   const handleConfirmSubmit = () => {
     alert(`Data for VLE ID: ${digitizedData?.['VLE ID']} submitted successfully!`);
-    
+
     // Reset form
     setFile(null);
-    setVleId('');
     setDigitizedData(null);
+    setFullReport(null);
     setIsEditing(false);
     setEditData(null);
-    
-    // Reset file input
+
     const fileInput = document.getElementById('file-input') as HTMLInputElement;
     if (fileInput) fileInput.value = '';
   };
@@ -112,22 +155,11 @@ const UploadPage: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2">
-                <Label htmlFor="vle-id">VLE ID</Label>
-                <Input
-                  id="vle-id"
-                  type="text"
-                  value={vleId}
-                  onChange={(e) => setVleId(e.target.value)}
-                  placeholder="Enter VLE ID (e.g., VLE123)"
-                />
-              </div>
-
-              <div className="space-y-2">
                 <Label htmlFor="file-input">Report File (PDF or Image)</Label>
                 <Input
                   id="file-input"
                   type="file"
-                  accept=".pdf,.jpg,.jpeg,.png"
+                  accept=".jpg,.jpeg,.png,.pdf"
                   onChange={handleFileChange}
                   className="cursor-pointer"
                 />
@@ -181,7 +213,9 @@ const UploadPage: React.FC = () => {
                             {isEditing ? (
                               <Input
                                 value={value}
-                                onChange={(e) => setEditData(prev => ({ ...prev!, [key]: e.target.value }))}
+                                onChange={(e) =>
+                                  setEditData((prev) => ({ ...prev!, [key]: e.target.value }))
+                                }
                                 className="w-full"
                               />
                             ) : (
@@ -196,6 +230,22 @@ const UploadPage: React.FC = () => {
               </CardContent>
             </Card>
 
+            {fullReport && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    Full Report
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <pre className="bg-gray-100 p-4 text-sm overflow-x-auto whitespace-pre-wrap rounded-md">
+                    {fullReport}
+                  </pre>
+                </CardContent>
+              </Card>
+            )}
+
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               {isEditing ? (
                 <>
@@ -206,20 +256,14 @@ const UploadPage: React.FC = () => {
                     <Check className="h-4 w-4 mr-2" />
                     Save Changes
                   </Button>
-                  <Button
-                    onClick={handleCancelEdit}
-                    variant="outline"
-                  >
+                  <Button onClick={handleCancelEdit} variant="outline">
                     <X className="h-4 w-4 mr-2" />
                     Cancel
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button
-                    onClick={handleEdit}
-                    variant="outline"
-                  >
+                  <Button onClick={handleEdit} variant="outline">
                     <Edit className="h-4 w-4 mr-2" />
                     Edit Data
                   </Button>
