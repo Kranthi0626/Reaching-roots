@@ -18,8 +18,8 @@ router.post('/signup', async (req, res) => {
   try {
     const hashedPassword = await bcrypt.hash(password, 10);
     const result = await client.query(
-      'INSERT INTO Volunteer (name, email, password, area_assigned) VALUES ($1, $2, $3, $4) RETURNING id, name, email, area_assigned',
-      [name, email, hashedPassword, area_assigned]
+      'INSERT INTO Volunteer (name, email, password, area_assigned, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, area_assigned, role',
+      [name, email, hashedPassword, area_assigned, 'volunteer']
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
@@ -35,16 +35,38 @@ router.post('/signin', async (req, res) => {
   const client = getClient();
   await client.connect();
   try {
-    const result = await client.query('SELECT * FROM Volunteer WHERE email = $1', [email]);
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+    // 1. Try checking Volunteer table first
+    const volunteerResult = await client.query('SELECT * FROM Volunteer WHERE email = $1', [email]);
+    if (volunteerResult.rows.length > 0) {
+      const volunteer = volunteerResult.rows[0];
+      const isMatch = await bcrypt.compare(password, volunteer.password);
+      if (isMatch) {
+        return res.json({
+          id: volunteer.id,
+          name: volunteer.name,
+          email: volunteer.email,
+          area_assigned: volunteer.area_assigned,
+          role: volunteer.role || 'volunteer',
+        });
+      }
     }
-    const volunteer = result.rows[0];
-    const isMatch = await bcrypt.compare(password, volunteer.password);
-    if (!isMatch) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+
+    // 2. If no volunteer matched, check Admin table (allow unified login screen entry)
+    const adminResult = await client.query('SELECT * FROM Admin WHERE email = $1', [email]);
+    if (adminResult.rows.length > 0) {
+      const admin = adminResult.rows[0];
+      const isMatch = await bcrypt.compare(password, admin.password);
+      if (isMatch) {
+        return res.json({
+          id: admin.id,
+          name: admin.name,
+          email: admin.email,
+          role: 'admin',
+        });
+      }
     }
-    res.json({ id: volunteer.id, name: volunteer.name, email: volunteer.email, area_assigned: volunteer.area_assigned });
+
+    return res.status(401).json({ error: 'Invalid email or password' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   } finally {

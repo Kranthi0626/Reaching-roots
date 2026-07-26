@@ -35,7 +35,11 @@ const LoginPage: React.FC = () => {
           title: 'Login Successful',
           description: `Welcome back, ${data.name}!`,
         });
-        navigate('/dashboard'); // ✅ Navigate to dashboard or home
+        if (data.role === 'admin') {
+          navigate('/admin/dashboard');
+        } else {
+          navigate('/dashboard');
+        }
       } else {
         toast({
           title: 'Login Failed',

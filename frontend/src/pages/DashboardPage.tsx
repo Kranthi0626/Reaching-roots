@@ -1,199 +1,277 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { BarChart3, Search, User, Activity, DollarSign } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { useAuth } from '../context/AuthContext';
+import {
+  BarChart3, Search, User, Activity, TrendingUp, Wrench, RefreshCw
+} from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
+  LineChart, Line, PieChart, Pie, Cell, Legend
+} from 'recharts';
+
+const API = 'http://localhost:3000';
+const COLORS = ['#16a34a', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4'];
 
 const DashboardPage: React.FC = () => {
   const { vleId: urlVleId } = useParams();
+  const { user } = useAuth();
   const [inputVleId, setInputVleId] = useState(urlVleId || '');
-  const [searchedVleId, setSearchedVleId] = useState(urlVleId || '');
+  const [vles, setVles] = useState<any[]>([]);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [monthlyData, setMonthlyData] = useState<any[]>([]);
+  const [serviceData, setServiceData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingVles, setLoadingVles] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showManualInput, setShowManualInput] = useState(false);
 
-  const handleSearch = async () => {
-    if (!inputVleId.trim()) return;
+  // Fetch VLEs assigned to the volunteer
+  const fetchAssignedVles = async () => {
+    if (!user?.id) return;
+    setLoadingVles(true);
+    try {
+      const res = await fetch(`${API}/volunteer/${user.id}/vles`);
+      if (res.ok) {
+        const data = await res.json();
+        setVles(data);
+      }
+    } catch (err) {
+      console.error('Failed to load VLEs:', err);
+    } finally {
+      setLoadingVles(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAssignedVles();
+  }, [user]);
+
+  const handleSearch = async (targetId?: string) => {
+    const id = targetId || inputVleId;
+    if (!id.trim()) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:3000/analytics/vle/${inputVleId}/analytics`);
-      if (res.status === 404) {
+      const [analyticsRes, monthlyRes, serviceRes] = await Promise.all([
+        fetch(`${API}/analytics/vle/${id}/analytics`),
+        fetch(`${API}/analytics/vle/${id}/monthly-revenue`),
+        fetch(`${API}/analytics/vle/${id}/service-breakdown`),
+      ]);
+
+      if (analyticsRes.status === 404) {
         setAnalyticsData(null);
-        setError('No user found with that VLE ID');
-        setSearchedVleId(inputVleId);
+        setError('No VLE found with that ID');
         return;
       }
-      if (!res.ok) throw new Error('Failed to fetch analytics');
-      const data = await res.json();
-      setAnalyticsData(data);
-      setSearchedVleId(inputVleId);
+
+      const [analytics, monthly, service] = await Promise.all([
+        analyticsRes.json(),
+        monthlyRes.json(),
+        serviceRes.json(),
+      ]);
+
+      setAnalyticsData(analytics);
+      setMonthlyData(monthly.monthly || []);
+      setServiceData(service.services || []);
     } catch (err: any) {
-      setAnalyticsData(null);
-      setError(err.message || 'Failed to fetch analytics');
+      setError(err.message || 'Failed to fetch');
     } finally {
       setLoading(false);
     }
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (urlVleId) {
-      handleSearch();
+      setInputVleId(urlVleId);
+      handleSearch(urlVleId);
     }
   }, [urlVleId]);
 
-  // Prepare chart data
-  const chartData = analyticsData?.recentReports?.map((r: any) => ({
-    date: new Date(r.date).toLocaleDateString(),
-    earnings: Number(r.earnings)
-  })) || [];
-
   return (
-    <div className="min-h-screen py-12 px-4">
-      <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-800 mb-4 flex items-center justify-center gap-2">
-            <BarChart3 className="h-8 w-8 text-blue-600" />
-            VLE Analytics Dashboard
+    <div className="min-h-screen bg-gray-50 py-10 px-4">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="text-center">
+          <h1 className="text-3xl font-extrabold text-gray-900 flex items-center justify-center gap-2 tracking-tight">
+            <BarChart3 className="h-8 w-8 text-green-600" /> VLE Analytics Dashboard
           </h1>
-          <p className="text-gray-600">Monitor and analyze Village Level Entrepreneur performance</p>
+          <p className="text-gray-500 mt-1 text-sm sm:text-base">Monitor and analyze Village Level Entrepreneur performance</p>
         </div>
 
-        {/* Search Section */}
-        <Card className="max-w-2xl mx-auto mb-8">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Search className="h-5 w-5" />
-              Search VLE Data
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
-              <div className="flex-1">
-                <Label htmlFor="vle-search">VLE ID</Label>
-                <Input
-                  id="vle-search"
-                  type="text"
-                  value={inputVleId}
-                  onChange={(e) => setInputVleId(e.target.value)}
-                  placeholder="Enter VLE ID to view analytics"
-                  onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-                />
-              </div>
-              <div className="flex items-end">
-                <Button onClick={handleSearch} className="bg-blue-600 hover:bg-blue-700" disabled={loading}>
-                  <Search className="h-4 w-4 mr-2" />
-                  {loading ? 'Searching...' : 'Search'}
-                </Button>
-              </div>
+        {/* Search */}
+        <Card className="max-w-xl mx-auto border-green-100 shadow-sm">
+          <CardContent className="p-6">
+            <div className="space-y-4">
+              {!showManualInput ? (
+                <div>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="vle-select" className="text-sm font-semibold text-gray-700">Select VLE from Assigned Villages</Label>
+                    <button
+                      type="button"
+                      onClick={() => setShowManualInput(true)}
+                      className="text-xs font-semibold text-green-700 hover:text-green-800 underline"
+                    >
+                      Enter VLE ID Manually
+                    </button>
+                  </div>
+                  <div className="mt-1.5 flex gap-2">
+                    <select
+                      id="vle-select"
+                      value={inputVleId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setInputVleId(val);
+                        if (val) handleSearch(val);
+                      }}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      disabled={loading || loadingVles}
+                    >
+                      <option value="">-- Choose VLE --</option>
+                      {vles.map((vle) => (
+                        <option key={vle.id} value={vle.id}>
+                          {vle.name} ({vle.village}) - ID: {vle.id}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={fetchAssignedVles}
+                      disabled={loadingVles}
+                      className="border-gray-300"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${loadingVles ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="vle-search" className="text-sm font-semibold text-gray-700">Search by VLE ID</Label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowManualInput(false);
+                        setInputVleId('');
+                      }}
+                      className="text-xs font-semibold text-green-700 hover:text-green-800 underline"
+                    >
+                      Select from Dropdown
+                    </button>
+                  </div>
+                  <div className="flex gap-3 mt-1.5">
+                    <Input
+                      id="vle-search"
+                      value={inputVleId}
+                      onChange={e => setInputVleId(e.target.value)}
+                      placeholder="Enter VLE ID"
+                      onKeyDown={e => e.key === 'Enter' && handleSearch()}
+                    />
+                    <Button onClick={() => handleSearch()} disabled={loading} className="bg-green-600 hover:bg-green-700 text-white">
+                      <Search className="h-4 w-4 mr-1" /> {loading ? '...' : 'Search'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {error && <p className="text-red-500 text-sm font-medium mt-2">⚠️ {error}</p>}
             </div>
           </CardContent>
         </Card>
 
-        {/* Analytics Display */}
         {analyticsData && (
           <div className="space-y-6">
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">VLE ID</p>
-                      <p className="text-2xl font-bold text-gray-900">{searchedVleId}</p>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                { label: 'VLE ID', value: analyticsData.vleId, icon: User, color: 'text-blue-600' },
+                { label: 'VLE Name', value: analyticsData.vleName, icon: User, color: 'text-green-600' },
+                { label: 'Total Orders', value: analyticsData.totalActivities, icon: Activity, color: 'text-purple-600' },
+                { label: 'Total Earnings', value: `₹${Number(analyticsData.totalEarnings).toLocaleString()}`, icon: TrendingUp, color: 'text-orange-600' },
+              ].map(({ label, value, icon: Icon, color }) => (
+                <Card key={label}>
+                  <CardContent className="p-5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-500">{label}</p>
+                        <p className={`text-xl font-bold ${color} mt-0.5`}>{value}</p>
+                      </div>
+                      <Icon className={`h-7 w-7 ${color} opacity-60`} />
                     </div>
-                    <User className="h-8 w-8 text-blue-600" />
-                  </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {/* Charts */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Monthly Revenue */}
+              <Card>
+                <CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-5 w-5 text-green-600" /> Monthly Revenue</CardTitle></CardHeader>
+                <CardContent>
+                  {monthlyData.length > 0 ? (
+                    <div className="h-56">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={monthlyData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                          <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                          <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} />
+                          <Tooltip formatter={(v: any) => [`₹${Number(v).toLocaleString()}`, 'Revenue']} />
+                          <Line type="monotone" dataKey="revenue" stroke="#16a34a" strokeWidth={2} dot={{ r: 4 }} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : <p className="text-gray-400 text-center py-10">No monthly data yet</p>}
                 </CardContent>
               </Card>
 
+              {/* Service Breakdown */}
               <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">VLE Name</p>
-                      <p className="text-2xl font-bold text-gray-900">{analyticsData.vleName}</p>
+                <CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5 text-blue-600" /> Service Breakdown</CardTitle></CardHeader>
+                <CardContent>
+                  {serviceData.length > 0 ? (
+                    <div className="h-56">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={serviceData} dataKey="count" nameKey="type_of_service" outerRadius={80} label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
+                            {serviceData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                          </Pie>
+                          <Tooltip />
+                        </PieChart>
+                      </ResponsiveContainer>
                     </div>
-                    <User className="h-8 w-8 text-green-600" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Total Activities</p>
-                      <p className="text-2xl font-bold text-gray-900">{analyticsData.totalActivities}</p>
-                    </div>
-                    <Activity className="h-8 w-8 text-green-600" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Total Earnings</p>
-                      <p className="text-2xl font-bold text-gray-900">₹{Number(analyticsData.totalEarnings).toLocaleString()} Rupees</p>
-                    </div>
-                   
-                  </div>
+                  ) : <p className="text-gray-400 text-center py-10">No service data yet</p>}
                 </CardContent>
               </Card>
             </div>
 
-            {/* Analytics Chart */}
+            {/* Recent Reports Table */}
             <Card>
-              <CardHeader>
-                <CardTitle>Earnings Trend (Recent Orders)</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-72 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData} margin={{ top: 16, right: 24, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="date" />
-                      <YAxis />
-                      <Tooltip formatter={(value: any) => `₹${value}`} />
-                      <Bar dataKey="earnings" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Recent Reports */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Reports</CardTitle>
-              </CardHeader>
+              <CardHeader><CardTitle>Recent Reports (Last 10)</CardTitle></CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse border border-gray-300">
+                  <table className="w-full text-sm">
                     <thead>
-                      <tr className="bg-gray-50">
-                        <th className="border border-gray-300 px-4 py-2 text-left">Date</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Place</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Farmer Name</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Cell No</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Type of Service</th>
-                        <th className="border border-gray-300 px-4 py-2 text-left">Earnings (₹)</th>
+                      <tr className="text-xs text-gray-500 uppercase border-b">
+                        <th className="text-left py-2">Date</th>
+                        <th className="text-left py-2">Place</th>
+                        <th className="text-left py-2">Farmer</th>
+                        <th className="text-left py-2">Cell No</th>
+                        <th className="text-left py-2">Service</th>
+                        <th className="text-right py-2">Earnings (₹)</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {analyticsData.recentReports.map((report: any, index: number) => (
-                        <tr key={index} className="hover:bg-gray-50">
-                          <td className="border border-gray-300 px-4 py-2">{new Date(report.date).toLocaleDateString()}</td>
-                          <td className="border border-gray-300 px-4 py-2">{report.place}</td>
-                          <td className="border border-gray-300 px-4 py-2">{report.farmerName}</td>
-                          <td className="border border-gray-300 px-4 py-2">{report.cellNo}</td>
-                          <td className="border border-gray-300 px-4 py-2">{report.typeOfService}</td>
-                          <td className="border border-gray-300 px-4 py-2">₹{Number(report.earnings).toLocaleString()}</td>
+                      {analyticsData.recentReports.map((r: any, i: number) => (
+                        <tr key={i} className="border-b border-gray-50 hover:bg-gray-50">
+                          <td className="py-2">{new Date(r.date).toLocaleDateString()}</td>
+                          <td className="py-2 text-gray-500">{r.place}</td>
+                          <td className="py-2 font-medium">{r.farmerName}</td>
+                          <td className="py-2 text-gray-500">{r.cellNo}</td>
+                          <td className="py-2 text-gray-500">{r.typeOfService}</td>
+                          <td className="py-2 text-right font-semibold text-green-600">₹{Number(r.earnings).toLocaleString()}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -204,18 +282,13 @@ const DashboardPage: React.FC = () => {
           </div>
         )}
 
-        {!analyticsData && (
-          <Card className="max-w-2xl mx-auto">
+        {!analyticsData && !error && (
+          <Card className="max-w-md mx-auto">
             <CardContent className="p-12 text-center">
-              <BarChart3 className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No Data Selected</h3>
-              <p className="text-gray-600">Enter a VLE ID above to view their analytics and performance data.</p>
+              <BarChart3 className="h-16 w-16 text-gray-300 mx-auto mb-4" />
+              <h3 className="text-gray-700 font-medium">Enter a VLE ID to view analytics</h3>
             </CardContent>
           </Card>
-        )}
-
-        {error && (
-          <div className="text-red-600 mt-2 text-sm">{error}</div>
         )}
       </div>
     </div>

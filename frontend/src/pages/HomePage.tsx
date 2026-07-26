@@ -4,8 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { NavLink } from 'react-router-dom';
 import { Users, Zap, TrendingUp, Heart, Globe, Sprout } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-
 
 
 const HomePage: React.FC = () => {
