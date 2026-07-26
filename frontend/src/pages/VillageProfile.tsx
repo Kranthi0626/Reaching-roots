@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { MapPin, Users, IndianRupee, FileText, Wrench, Sprout } from 'lucide-react';
 
-const API = 'http://localhost:3000';
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000');
 
 const VillageProfile: React.FC = () => {
   const { name } = useParams<{ name: string }>();

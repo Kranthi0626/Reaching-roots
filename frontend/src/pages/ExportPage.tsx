@@ -8,7 +8,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
-const API = 'http://localhost:3000';
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000');
 
 type ExportType = 'monthly' | 'village' | 'vle';
 

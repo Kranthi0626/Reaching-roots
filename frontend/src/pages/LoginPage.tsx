@@ -21,7 +21,7 @@ const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:3000/volunteer/signin', {
+      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/volunteer/signin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),

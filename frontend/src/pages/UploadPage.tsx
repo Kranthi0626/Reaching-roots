@@ -41,7 +41,7 @@ const UploadPage: React.FC = () => {
     const formData = new FormData();
     formData.append('image', file);
     try {
-      const res = await fetch('http://localhost:3000/upload-extract', { method: 'POST', body: formData });
+      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/upload-extract', { method: 'POST', body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Extraction failed');
       setExtracted(data);
@@ -60,7 +60,7 @@ const UploadPage: React.FC = () => {
     setLoading(true);
     try {
       const village = extracted.address || '';
-      const res = await fetch('http://localhost:3000/upload-confirm', {
+      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/upload-confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

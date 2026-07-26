@@ -11,7 +11,7 @@ import {
   RefreshCw, MapPin, Wrench, Upload, ChevronRight, Bot
 } from 'lucide-react';
 
-const API = 'http://localhost:3000';
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000');
 
 const StatCard = ({ title, value, icon: Icon, color }: any) => (
   <Card className="relative overflow-hidden hover:shadow-lg transition-all duration-300">

@@ -40,7 +40,7 @@ const AddVLEPage: React.FC = () => {
     setSubmitting(true);
 
     try {
-      const response = await fetch('http://localhost:3000/vle/create', {
+      const response = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:3000') + '/vle/create', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

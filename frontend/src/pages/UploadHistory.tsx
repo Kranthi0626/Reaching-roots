@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/context/AuthContext';
 import { History, CheckCircle, XCircle, RefreshCw } from 'lucide-react';
 
-const API = 'http://localhost:3000';
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000');
 
 const UploadHistory: React.FC = () => {
   const { user } = useAuth();

@@ -15,7 +15,7 @@ export default function AssignedVillages() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:3000/volunteer/assigned-villages?volunteer_id=${user.id}`);
+      const res = await fetch(${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/volunteer/assigned-villages?volunteer_id=${user.id});
       if (!res.ok) {
         throw new Error('Failed to fetch assigned villages');
       }

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Wrench, AlertTriangle, CheckCircle, Clock, RefreshCw } from 'lucide-react';
 
-const API = 'http://localhost:3000';
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000');
 
 const statusConfig: Record<string, { color: string; icon: any; badge: string }> = {
   Overdue: { color: 'text-red-600', icon: AlertTriangle, badge: 'bg-red-100 text-red-700' },
